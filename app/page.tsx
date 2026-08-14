@@ -3,8 +3,10 @@ import {
   BrainCircuit,
   Clock3,
   Compass,
+  Crosshair,
   HeartPulse,
   Network,
+  RadioTower,
   Route,
   ShieldCheck,
 } from "lucide-react";
@@ -32,26 +34,44 @@ export default function Home() {
       <header className="hero" id="top">
         <div className="hero-grid" />
         <div className="hero-copy">
-          <div className="live-badge"><span /> Interactive algorithm study</div>
-          <p className="hero-kicker">Emergency routing · Three objectives · One city</p>
-          <h1>Which algorithm gets the <em>ambulance</em> there first?</h1>
+          <div className="live-badge"><span /> Priority one / Simulation ready</div>
+          <p className="hero-kicker">Emergency routing intelligence · Case 08:42</p>
+          <h1>The fastest route <em>isn’t always</em> the shortest.</h1>
           <p className="hero-intro">
-            The route with the fewest roads is not always the fastest. Put BFS, Dijkstra and A* under the same traffic conditions—and watch their decisions unfold.
+            Three algorithms enter the same city under the same traffic. Watch BFS, Dijkstra and A* make different decisions when every second matters.
           </p>
           <div className="hero-actions">
-            <a className="button primary large" href="#simulator">Enter dispatch <ArrowDown size={18} /></a>
-            <a className="text-link" href="#analysis">Read the analysis</a>
+            <a className="button primary large" href="#simulator"><RadioTower size={18} /> Launch live dispatch</a>
+            <a className="text-link" href="#analysis">Open mission briefing <ArrowDown size={16} /></a>
+          </div>
+          <div className="hero-metrics" aria-label="Simulator capabilities">
+            <div><strong>03</strong><span>search models</span></div>
+            <div><strong>25×</strong><span>benchmark median</span></div>
+            <div><strong>01</strong><span>shared network</span></div>
           </div>
         </div>
         <aside className="hero-console" aria-label="Study overview">
-          <div className="console-topline"><span>DISPATCH / LIVE</span><span>CSC301-5</span></div>
-          <div className="pulse-display">
-            <HeartPulse size={44} />
-            <div><strong>03</strong><span>algorithms online</span></div>
+          <div className="console-topline"><span>LIVE CITY FEED / DOWNTOWN</span><span>08:42:16</span></div>
+          <div className="hero-map" aria-hidden="true">
+            <span className="map-zone">SECTOR 04 / CENTRAL</span>
+            <i className="hero-road road-one" /><i className="hero-road road-two" />
+            <i className="hero-road road-three" /><i className="hero-road road-four" />
+            <i className="hero-road road-five" /><i className="hero-road road-six" />
+            <b className="hero-node hospital-node">H</b>
+            <b className="hero-node incident-node">!</b>
+            <span className="route-signal" />
+            <span className="radar-ring ring-one" /><span className="radar-ring ring-two" />
           </div>
-          <div className="console-stat"><span>Graph model</span><strong>Weighted · Directed</strong></div>
-          <div className="console-stat"><span>Evidence</span><strong>Trace + metrics</strong></div>
-          <div className="console-stat"><span>Scenario data</span><strong>Fictional · Deterministic</strong></div>
+          <div className="console-incident">
+            <Crosshair size={19} />
+            <div><span>Active incident</span><strong>Central Station · Cardiac emergency</strong></div>
+            <span className="incident-code">P1</span>
+          </div>
+          <div className="console-stat-row">
+            <div><span>Algorithms</span><strong>03 online</strong></div>
+            <div><span>Graph</span><strong>Weighted</strong></div>
+            <div><span>Evidence</span><strong>Live trace</strong></div>
+          </div>
         </aside>
         <div className="hero-signature">Designed & engineered by <strong>Avalbir Singh</strong></div>
       </header>
@@ -59,11 +79,11 @@ export default function Home() {
       <section className="simulator-section" id="simulator">
         <div className="section-heading">
           <div>
-            <span className="kicker">Algorithm arena</span>
-            <h2>One dispatch. Three ways to think.</h2>
+            <span className="kicker">Live operations / 00</span>
+            <h2>Take command of the network.</h2>
           </div>
           <p>
-            Every algorithm receives the same immutable road snapshot. Change the traffic, close a road, then run the race again.
+            Set the mission conditions, alter the road network and watch three search strategies reason against the same clock.
           </p>
         </div>
         <Simulator />
@@ -192,4 +212,3 @@ export default function Home() {
     </main>
   );
 }
-

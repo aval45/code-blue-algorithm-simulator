@@ -33,16 +33,25 @@ test("production server renders the finished Code Blue experience", async () => 
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
     const html = await response.text();
     assert.match(html, /Code Blue — Emergency Routing Algorithm Simulator/i);
-    assert.match(html, /Which algorithm gets the/);
+    assert.match(html, /The fastest route/);
     assert.match(html, /Avalbir Singh/);
     assert.match(html, /Breadth-First Search/);
     assert.match(html, /Dijkstra/);
     assert.match(html, /A\* Search/);
-    assert.match(html, /Algorithm arena/);
+    assert.match(html, /Live operations/);
+    assert.match(html, /Parallel search/);
+    assert.match(html, /Three models\. One network\. No hidden state\./);
+    assert.equal((html.match(/class="algorithm-stage parallel-stage/g) ?? []).length, 3);
+    assert.equal((html.match(/class="city-canvas/g) ?? []).length, 3);
+    assert.doesNotMatch(html, /role="tablist"|Choose active algorithm/);
+    assert.match(html, /After-action report/);
+    assert.match(html, /class="select-shell"/);
+    assert.equal((html.match(/<select\b/g) ?? []).length, 6);
+    assert.match(html, /Scrollable algorithm performance comparison/);
+    assert.match(html, /class="mobile-results-cards"/);
     assert.match(html, /Limitations &amp; Sources/i);
     assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
   } finally {
     server.kill();
   }
 });
-

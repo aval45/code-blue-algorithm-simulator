@@ -2,7 +2,11 @@
 
 import {
   Activity,
+  ArrowLeftRight,
+  ChevronDown,
   CirclePause,
+  Crosshair,
+  Gauge,
   MapPin,
   Play,
   Printer,
@@ -11,7 +15,10 @@ import {
   Share2,
   Siren,
   Timer,
+  Trophy,
+  Waypoints,
 } from "lucide-react";
+import type { ReactNode, SelectHTMLAttributes } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ALGORITHM_COPY, runBenchmarkedSearch } from "../lib/algorithms";
 import { getScenario, SCENARIOS } from "../lib/scenarios";
@@ -46,20 +53,69 @@ function Metric({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-function ResultsDashboard({ results }: { results: Partial<Record<Algorithm, AlgorithmResult>> }) {
+type SelectFieldProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  children: ReactNode;
+  className?: string;
+  label: string;
+};
+
+function SelectField({ children, className, label, ...selectProps }: SelectFieldProps) {
+  return (
+    <label className={["select-field", className].filter(Boolean).join(" ")}>
+      <span className="field-label">{label}</span>
+      <span className="select-shell">
+        <select {...selectProps}>{children}</select>
+        <ChevronDown aria-hidden="true" className="select-chevron" size={17} strokeWidth={1.8} />
+      </span>
+    </label>
+  );
+}
+
+function ResultsDashboard({
+  results,
+  status,
+}: {
+  results: Partial<Record<Algorithm, AlgorithmResult>>;
+  status: "idle" | "running" | "paused" | "complete";
+}) {
   const hasResults = ALGORITHMS.every((algorithm) => results[algorithm]);
+  const isComplete = status === "complete" && hasResults;
   const maxExpanded = Math.max(1, ...ALGORITHMS.map((algorithm) => results[algorithm]?.expanded ?? 0));
   const maxCost = Math.max(1, ...ALGORITHMS.map((algorithm) => {
     const value = results[algorithm]?.cost;
     return value && Number.isFinite(value) ? value : 0;
   }));
+  const foundResults = ALGORITHMS.flatMap((algorithm) => {
+    const result = results[algorithm];
+    return result?.found ? [{ algorithm, result }] : [];
+  });
+  const bestCost = foundResults.length > 0
+    ? Math.min(...foundResults.map(({ result }) => result.cost))
+    : undefined;
+  const winners = bestCost === undefined
+    ? []
+    : foundResults.filter(({ result }) => result.cost === bestCost).map(({ algorithm }) => ALGORITHM_COPY[algorithm].short);
 
   return (
-    <section className="results-dashboard" aria-labelledby="live-results-title">
+    <section className={`results-dashboard${isComplete ? " is-complete" : ""}`} aria-labelledby="live-results-title">
+      <div className="debrief-banner">
+        <div className="debrief-icon"><Trophy size={20} /></div>
+        <div>
+          <span>{isComplete ? "Dispatch debrief ready" : status === "running" ? "Routes computing" : "Debrief awaiting dispatch"}</span>
+          <strong>
+            {isComplete
+              ? winners.length > 0
+                ? `${winners.join(" + ")} secure the lowest weighted cost at ${bestCost} minutes.`
+                : "No algorithm found a viable route through the current network."
+              : "Run the live comparison to reveal the operational winner."}
+          </strong>
+        </div>
+        <span className="debrief-status">{isComplete ? "VERIFIED" : "STANDBY"}</span>
+      </div>
       <div className="section-heading compact">
         <div>
-          <span className="kicker">Live experiment</span>
-          <h3 id="live-results-title">What changed when the objective changed?</h3>
+          <span className="kicker">After-action report</span>
+          <h3 id="live-results-title">The route is only as good as its objective.</h3>
         </div>
         <p>
           Operations and asymptotic complexity are the primary evidence. Browser timing is shown only as a device-specific median.
@@ -112,39 +168,67 @@ function ResultsDashboard({ results }: { results: Partial<Record<Algorithm, Algo
         </div>
       </div>
 
-      <div className="table-wrap">
-        <table>
-          <caption>Algorithm performance comparison for the current scenario</caption>
-          <thead>
-            <tr>
-              <th scope="col">Algorithm</th>
-              <th scope="col">Objective</th>
-              <th scope="col">Cost</th>
-              <th scope="col">Hops</th>
-              <th scope="col">Expanded</th>
-              <th scope="col">Operations</th>
-              <th scope="col">Max frontier</th>
-              <th scope="col">Median runtime</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ALGORITHMS.map((algorithm) => {
-              const result = results[algorithm];
-              return (
-                <tr key={algorithm}>
-                  <th scope="row">{ALGORITHM_COPY[algorithm].short}</th>
-                  <td>{ALGORITHM_COPY[algorithm].objective}</td>
-                  <td>{result?.found ? `${result.cost} min` : "—"}</td>
-                  <td>{result?.found ? result.hops : "—"}</td>
-                  <td>{result?.expanded ?? "—"}</td>
-                  <td>{result?.operations ?? "—"}</td>
-                  <td>{result?.frontierPeak ?? "—"}</td>
-                  <td>{formatRuntime(result?.runtimeMs)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="comparison-table-shell">
+        <p className="table-scroll-hint">
+          <ArrowLeftRight aria-hidden="true" size={15} /> Scroll to inspect the full evidence set
+        </p>
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Focusable overflow region for keyboard panning. */}
+        <div className="table-wrap" role="region" aria-label="Scrollable algorithm performance comparison" tabIndex={0}>
+          <table>
+            <caption>Algorithm performance comparison for the current scenario</caption>
+            <thead>
+              <tr>
+                <th scope="col">Algorithm</th>
+                <th scope="col">Objective</th>
+                <th scope="col">Cost</th>
+                <th scope="col">Hops</th>
+                <th scope="col">Expanded</th>
+                <th scope="col">Operations</th>
+                <th scope="col">Max frontier</th>
+                <th scope="col">Median runtime</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ALGORITHMS.map((algorithm) => {
+                const result = results[algorithm];
+                return (
+                  <tr key={algorithm}>
+                    <th scope="row">{ALGORITHM_COPY[algorithm].short}</th>
+                    <td>{ALGORITHM_COPY[algorithm].objective}</td>
+                    <td>{result?.found ? `${result.cost} min` : "—"}</td>
+                    <td>{result?.found ? result.hops : "—"}</td>
+                    <td>{result?.expanded ?? "—"}</td>
+                    <td>{result?.operations ?? "—"}</td>
+                    <td>{result?.frontierPeak ?? "—"}</td>
+                    <td>{formatRuntime(result?.runtimeMs)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <ul className="mobile-results-cards" aria-label="Algorithm performance comparison">
+          {ALGORITHMS.map((algorithm) => {
+            const copy = ALGORITHM_COPY[algorithm];
+            const result = results[algorithm];
+            return (
+              <li key={algorithm} style={{ "--algorithm-accent": copy.accent } as React.CSSProperties}>
+                <div className="mobile-result-heading">
+                  <span>{copy.short}</span>
+                  <strong>{result?.found ? `${result.cost} min` : "Awaiting result"}</strong>
+                </div>
+                <p>{copy.objective}</p>
+                <dl>
+                  <div><dt>Hops</dt><dd>{result?.found ? result.hops : "—"}</dd></div>
+                  <div><dt>Expanded</dt><dd>{result?.expanded ?? "—"}</dd></div>
+                  <div><dt>Operations</dt><dd>{result?.operations ?? "—"}</dd></div>
+                  <div><dt>Frontier</dt><dd>{result?.frontierPeak ?? "—"}</dd></div>
+                  <div><dt>Runtime</dt><dd>{formatRuntime(result?.runtimeMs)}</dd></div>
+                </dl>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );
@@ -160,7 +244,6 @@ export function Simulator() {
   const [status, setStatus] = useState<"idle" | "running" | "paused" | "complete">("idle");
   const [tick, setTick] = useState(0);
   const [speed, setSpeed] = useState(1);
-  const [activeAlgorithm, setActiveAlgorithm] = useState<Algorithm>("bfs");
   const [selectedRoad, setSelectedRoad] = useState("");
   const [announcement, setAnnouncement] = useState("Choose a scenario, then dispatch all algorithms.");
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -271,9 +354,17 @@ export function Simulator() {
     ? [scenario.nodes.find((node) => node.id === activeRoad.from)?.label, scenario.nodes.find((node) => node.id === activeRoad.to)?.label]
     : [];
 
+  const completedResults = ALGORITHMS.flatMap((algorithm) => {
+    const result = results[algorithm];
+    return result?.found ? [result] : [];
+  });
+  const bestWeightedCost = completedResults.length > 0
+    ? Math.min(...completedResults.map((result) => result.cost))
+    : undefined;
+
   return (
     <div className="simulator-shell">
-      <div className="dispatch-strip">
+      <header className="dispatch-strip">
         <div className="dispatch-status">
           <span className={`status-light ${status}`} />
           <div>
@@ -281,42 +372,54 @@ export function Simulator() {
             <strong>{scenario.dispatch}</strong>
           </div>
         </div>
+        <div className="mission-clock" aria-label="System status">
+          <span>UNIT 04</span>
+          <strong>{status === "running" ? "SEARCH ACTIVE" : status === "paused" ? "SEARCH HELD" : status === "complete" ? "ROUTES LOCKED" : "SYSTEM READY"}</strong>
+        </div>
         <div className="legend" aria-label="Traffic legend">
           <span><i className="clear" /> Clear</span>
           <span><i className="moderate" /> Moderate</span>
           <span><i className="heavy" /> Heavy</span>
           <span><i className="closed" /> Closed</span>
         </div>
-      </div>
+      </header>
 
       <div className="control-deck">
-        <label>
-          <span>Scenario</span>
-          <select value={scenarioId} onChange={(event) => changeScenario(event.target.value)} disabled={status === "running"}>
-            {SCENARIOS.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Dispatch from</span>
-          <select value={start} onChange={(event) => { setStart(event.target.value); invalidate("Hospital changed. Run a new comparison."); }} disabled={status === "running"}>
+        <SelectField
+          label="Scenario"
+          value={scenarioId}
+          onChange={(event) => changeScenario(event.target.value)}
+          disabled={status === "running"}
+        >
+          {SCENARIOS.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+        </SelectField>
+        <SelectField
+          label="Dispatch from"
+          value={start}
+          onChange={(event) => { setStart(event.target.value); invalidate("Hospital changed. Run a new comparison."); }}
+          disabled={status === "running"}
+        >
             {scenario.hospitals.map((place) => <option value={place.nodeId} key={place.nodeId}>{place.name}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Emergency at</span>
-          <select value={goal} onChange={(event) => { setGoal(event.target.value); invalidate("Incident changed. Run a new comparison."); }} disabled={status === "running"}>
+        </SelectField>
+        <SelectField
+          label="Emergency at"
+          value={goal}
+          onChange={(event) => { setGoal(event.target.value); invalidate("Incident changed. Run a new comparison."); }}
+          disabled={status === "running"}
+        >
             {scenario.incidents.map((place) => <option value={place.nodeId} key={place.nodeId}>{place.name}</option>)}
-          </select>
-        </label>
-        <label className="speed-control">
-          <span>Playback</span>
-          <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+        </SelectField>
+        <SelectField
+          className="speed-control"
+          label="Playback"
+          value={speed}
+          onChange={(event) => setSpeed(Number(event.target.value))}
+        >
             <option value={0.5}>0.5×</option>
             <option value={1}>1×</option>
             <option value={2}>2×</option>
             <option value={4}>4×</option>
-          </select>
-        </label>
+        </SelectField>
         <div className="primary-controls">
           {status === "running" ? (
             <button className="button secondary" type="button" onClick={() => setStatus("paused")}>
@@ -337,83 +440,105 @@ export function Simulator() {
         </div>
       </div>
 
-      <div className="scenario-note">
-        <Siren size={17} />
-        <p><strong>{scenario.name}:</strong> {scenario.description}</p>
-        <span>Click a road to change its traffic level.</span>
+      <div className="scenario-note mission-brief">
+        <div className="mission-brief-icon"><Siren size={18} /></div>
+        <div>
+          <span>Mission brief / {scenario.name}</span>
+          <p>{scenario.description}</p>
+        </div>
+        <span className="road-hint"><Crosshair size={14} /> Select a road on the map to cycle traffic</span>
       </div>
 
-      <div className="mobile-tabs" role="tablist" aria-label="Choose algorithm view">
-        {ALGORITHMS.map((algorithm) => (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeAlgorithm === algorithm}
-            className={activeAlgorithm === algorithm ? "active" : ""}
-            key={algorithm}
-            onClick={() => setActiveAlgorithm(algorithm)}
-          >
-            {ALGORITHM_COPY[algorithm].short}
-          </button>
-        ))}
-      </div>
+      <div className="command-workspace parallel-workspace">
+        <header className="parallel-board-header">
+          <div>
+            <span>Parallel search / synchronized telemetry</span>
+            <h3>Three models. One network. No hidden state.</h3>
+          </div>
+          <div className="parallel-clock" aria-label="Shared algorithm clock">
+            <Gauge size={18} />
+            <div>
+              <span>Shared clock</span>
+              <strong>{status === "complete" ? "SEARCH COMPLETE" : status === "running" ? `STEP ${String(tick + 1).padStart(2, "0")}` : status === "paused" ? `HELD AT ${String(tick + 1).padStart(2, "0")}` : "STANDBY"}</strong>
+            </div>
+          </div>
+        </header>
 
-      <div className="algorithm-grid">
-        {ALGORITHMS.map((algorithm) => {
-          const copy = ALGORITHM_COPY[algorithm];
-          const result = results[algorithm];
-          const traceIndex = result ? Math.min(tick, result.trace.length - 1) : 0;
-          const currentStep = result?.trace[traceIndex];
-          const completed = result && tick >= result.trace.length - 1;
-          return (
-            <article
-              className={`algorithm-panel ${activeAlgorithm === algorithm ? "mobile-active" : ""}`}
-              style={{ "--algorithm-accent": copy.accent } as React.CSSProperties}
-              key={algorithm}
-            >
-              <header>
-                <div>
-                  <span className="algorithm-index">0{ALGORITHMS.indexOf(algorithm) + 1}</span>
-                  <h3>{copy.short}</h3>
+        <div className="parallel-stage-grid" aria-label="All algorithms running in parallel">
+          {ALGORITHMS.map((algorithm, index) => {
+            const copy = ALGORITHM_COPY[algorithm];
+            const result = results[algorithm];
+            const traceIndex = result ? Math.min(tick, result.trace.length - 1) : 0;
+            const currentStep = result?.trace[traceIndex];
+            const completed = Boolean(result && tick >= result.trace.length - 1);
+            const isOptimal = status === "complete" && result?.found && result.cost === bestWeightedCost;
+
+            return (
+              <article
+                className={`algorithm-stage parallel-stage${isOptimal ? " is-optimal" : ""}`}
+                id={`algorithm-stage-${algorithm}`}
+                aria-labelledby={`algorithm-title-${algorithm}`}
+                style={{ "--algorithm-accent": copy.accent } as React.CSSProperties}
+                key={algorithm}
+              >
+                <header className="stage-header">
+                  <div>
+                    <span className="stage-sequence">LIVE MODEL / 0{index + 1}</span>
+                    <h3 id={`algorithm-title-${algorithm}`}>{copy.label}</h3>
+                  </div>
+                  <div className="stage-objective">
+                    <span>{isOptimal ? "Verified weighted winner" : "Optimization target"}</span>
+                    <strong>{copy.objective}</strong>
+                  </div>
+                </header>
+
+                <div className="canvas-frame command-map">
+                  <div className="map-corner top-left"><span>LIVE NETWORK</span><strong>{scenario.nodes.length} NODES</strong></div>
+                  <CityCanvas
+                    nodes={scenario.nodes}
+                    edges={edges}
+                    start={start}
+                    goal={goal}
+                    step={currentStep}
+                    accent={copy.accent}
+                    scenarioId={scenario.id}
+                    editable={status !== "running"}
+                    onRoadCycle={cycleRoad}
+                  />
+                  <div className={`map-scan ${status === "running" ? "is-running" : ""}`} aria-hidden="true" />
+                  <div className="map-status">
+                    <span>{completed ? "Route locked" : status === "running" ? "Searching network" : status === "paused" ? "Search paused" : "Awaiting dispatch"}</span>
+                    <strong>{pathLabel(result)}</strong>
+                  </div>
                 </div>
-                <span className="algorithm-objective">{copy.objective}</span>
-              </header>
-              <div className="canvas-frame">
-                <CityCanvas
-                  nodes={scenario.nodes}
-                  edges={edges}
-                  start={start}
-                  goal={goal}
-                  step={currentStep}
-                  accent={copy.accent}
-                  scenarioId={scenario.id}
-                  editable={status !== "running"}
-                  onRoadCycle={cycleRoad}
-                />
-                <div className="map-status">
-                  <span>{completed ? "Route locked" : status === "running" ? "Searching" : status === "paused" ? "Paused" : "Ready"}</span>
-                  <strong>{pathLabel(result)}</strong>
+
+                <div className="stage-telemetry">
+                  <div className="metric-row">
+                    <Metric label="Expanded" value={result?.expanded ?? "—"} />
+                    <Metric label="Operations" value={result?.operations ?? "—"} />
+                    <Metric label="Frontier peak" value={result?.frontierPeak ?? "—"} />
+                    <Metric label="Runtime" value={formatRuntime(result?.runtimeMs)} />
+                  </div>
+                  <div className="trace-caption" aria-live="polite">
+                    <span>{currentStep ? `Trace ${traceIndex + 1} / ${result?.trace.length}` : "Live execution trace"}</span>
+                    <p>{currentStep?.message ?? "Dispatch the fleet to reveal how this algorithm reasons through the network."}</p>
+                  </div>
                 </div>
-              </div>
-              <div className="metric-row">
-                <Metric label="Expanded" value={result?.expanded ?? "—"} />
-                <Metric label="Operations" value={result?.operations ?? "—"} />
-                <Metric label="Frontier peak" value={result?.frontierPeak ?? "—"} />
-              </div>
-              <div className="trace-caption" aria-live="polite">
-                <span>{currentStep ? `Step ${traceIndex + 1}/${result?.trace.length}` : "Execution trace"}</span>
-                <p>{currentStep?.message ?? "Dispatch to reveal the algorithm's decisions."}</p>
-              </div>
-              <ol className="pseudocode" aria-label={`${copy.short} pseudocode`}>
-                {copy.pseudocode.map((line, index) => (
-                  <li className={currentStep?.codeLine === index + 1 ? "active" : ""} key={line}>
-                    <span>{index + 1}</span><code>{line}</code>
-                  </li>
-                ))}
-              </ol>
-            </article>
-          );
-        })}
+
+                <div className="code-monitor">
+                  <div className="code-monitor-label"><Waypoints size={15} /> Decision logic</div>
+                  <ol className="pseudocode" aria-label={`${copy.short} pseudocode`}>
+                    {copy.pseudocode.map((line, lineIndex) => (
+                      <li className={currentStep?.codeLine === lineIndex + 1 ? "active" : ""} key={line}>
+                        <span>{String(lineIndex + 1).padStart(2, "0")}</span><code>{line}</code>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </div>
 
       <div className="road-editor" aria-labelledby="road-editor-title">
@@ -421,27 +546,27 @@ export function Simulator() {
           <span className="kicker">Accessible network controls</span>
           <h3 id="road-editor-title">Edit a road without using the map</h3>
         </div>
-        <label>
-          <span>Road segment</span>
-          <select value={selectedRoad} onChange={(event) => setSelectedRoad(event.target.value)} disabled={status === "running"}>
+        <SelectField
+          label="Road segment"
+          value={selectedRoad}
+          onChange={(event) => setSelectedRoad(event.target.value)}
+          disabled={status === "running"}
+        >
             <option value="">Choose a road</option>
             {uniqueRoads.map((road) => {
               const from = scenario.nodes.find((node) => node.id === road.from)?.label;
               const to = scenario.nodes.find((node) => node.id === road.to)?.label;
               return <option value={road.roadId} key={road.roadId}>{from} ↔ {to}</option>;
             })}
-          </select>
-        </label>
-        <label>
-          <span>Traffic condition</span>
-          <select
-            value={activeRoad?.traffic ?? "clear"}
-            onChange={(event) => selectedRoad && updateRoad(selectedRoad, event.target.value as TrafficLevel)}
-            disabled={!selectedRoad || status === "running"}
-          >
+        </SelectField>
+        <SelectField
+          label="Traffic condition"
+          value={activeRoad?.traffic ?? "clear"}
+          onChange={(event) => selectedRoad && updateRoad(selectedRoad, event.target.value as TrafficLevel)}
+          disabled={!selectedRoad || status === "running"}
+        >
             {TRAFFIC_ORDER.map((level) => <option value={level} key={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
-          </select>
-        </label>
+        </SelectField>
         <p>{activeRoad ? `${activeRoadNodes[0]} to ${activeRoadNodes[1]}` : "The visual map and this form edit the same graph."}</p>
       </div>
 
@@ -453,7 +578,7 @@ export function Simulator() {
         </div>
       </div>
 
-      <ResultsDashboard results={results} />
+      <ResultsDashboard results={results} status={status} />
     </div>
   );
 }
