@@ -3,13 +3,11 @@
 import {
   Activity,
   CirclePause,
-  Gauge,
   MapPin,
   Play,
   Printer,
   RadioTower,
   RotateCcw,
-  Route,
   Share2,
   Siren,
   Timer,
@@ -180,13 +178,6 @@ export function Simulator() {
 
   useEffect(() => {
     if (status !== "running") return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) {
-      setTick(maxTraceLength - 1);
-      setStatus("complete");
-      setAnnouncement("All routes calculated. Animation skipped because reduced motion is enabled.");
-      return;
-    }
     timerRef.current = setInterval(() => {
       setTick((current) => {
         if (current >= maxTraceLength - 1) {
@@ -245,9 +236,16 @@ export function Simulator() {
       ]),
     ) as Record<Algorithm, AlgorithmResult>;
     setResults(computed);
-    setTick(0);
-    setStatus("running");
-    setAnnouncement("Dispatch active. BFS, Dijkstra and A star are searching the same road network.");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const finalTick = Math.max(...ALGORITHMS.map((algorithm) => computed[algorithm].trace.length)) - 1;
+      setTick(finalTick);
+      setStatus("complete");
+      setAnnouncement("All routes calculated. Animation skipped because reduced motion is enabled.");
+    } else {
+      setTick(0);
+      setStatus("running");
+      setAnnouncement("Dispatch active. BFS, Dijkstra and A star are searching the same road network.");
+    }
   };
 
   const reset = () => {
@@ -459,4 +457,3 @@ export function Simulator() {
     </div>
   );
 }
-

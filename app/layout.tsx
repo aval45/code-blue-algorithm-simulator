@@ -6,7 +6,11 @@ const inter = Inter({ variable: "--font-body", subsets: ["latin"] });
 const spaceGrotesk = Space_Grotesk({ variable: "--font-display", subsets: ["latin"] });
 const jetBrainsMono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"] });
 
+const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const metadataBase = new URL(productionHost ? `https://${productionHost}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase,
   title: "Code Blue — Emergency Routing Algorithm Simulator",
   description:
     "Race BFS, Dijkstra and A* through traffic and road closures in Avalbir Singh's interactive algorithm study.",
@@ -36,4 +40,3 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     </html>
   );
 }
-

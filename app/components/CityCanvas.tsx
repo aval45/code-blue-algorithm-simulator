@@ -243,10 +243,18 @@ export function CityCanvas({
       drawMarker(goal, "!", "#ef626c", true);
     };
 
+    let animationFrame = 0;
+    const scheduleDraw = () => {
+      cancelAnimationFrame(animationFrame);
+      animationFrame = requestAnimationFrame(draw);
+    };
     draw();
-    const observer = new ResizeObserver(draw);
+    const observer = new ResizeObserver(scheduleDraw);
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(animationFrame);
+    };
   }, [nodes, edges, start, goal, step, accent, scenarioId]);
 
   const handlePointer = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -279,4 +287,3 @@ export function CityCanvas({
     />
   );
 }
-

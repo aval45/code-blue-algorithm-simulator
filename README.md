@@ -15,7 +15,7 @@ The default **Downtown Gridlock** experiment is intentionally constructed so BFS
 
 ## Run locally
 
-Requires Node.js 22.13 or newer.
+Requires Node.js 20.9 or newer.
 
 ```bash
 npm install
@@ -30,6 +30,10 @@ npm run build
 node --test tests/rendered-html.test.mjs
 ```
 
+## Deployment
+
+The app is a standard Next.js project configured for Vercel's automatic framework detection. Import the GitHub repository into Vercel with the default Next.js build settings; no environment variables, database or external map API are required.
+
 ## LinkedIn handoff
 
 The prepared caption and recommended 20–30 second recording sequence are in `LINKEDIN_POST.md`.
@@ -37,4 +41,3 @@ The prepared caption and recommended 20–30 second recording sequence are in `L
 ## Disclaimer
 
 All traffic and city data are fictional. Code Blue is an educational algorithm simulator, not an operational emergency-routing system.
-
