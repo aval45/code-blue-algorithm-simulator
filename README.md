@@ -34,10 +34,6 @@ node --test tests/rendered-html.test.mjs
 
 The app is a standard Next.js project configured for Vercel's automatic framework detection. Import the GitHub repository into Vercel with the default Next.js build settings; no environment variables, database or external map API are required.
 
-## LinkedIn handoff
-
-The prepared caption and recommended 20–30 second recording sequence are in `LINKEDIN_POST.md`.
-
 ## Disclaimer
 
 All traffic and city data are fictional. Code Blue is an educational algorithm simulator, not an operational emergency-routing system.
